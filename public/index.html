@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reserva de Portátiles — IES Galileo (Fase 0)</title>
+</head>
+<body>
+  <main>
+    <h1>Reserva y préstamo de portátiles — IES Galileo</h1>
+    <p>Entorno mínimo de Fase 0 funcionando con Firebase Emulator Suite.</p>
+    <button id="btn-test" type="button">Probar escritura/lectura en Firestore</button>
+    <pre id="salida"></pre>
+  </main>
+  <script>
+    const salida = document.getElementById('salida');
+    document.getElementById('btn-test').addEventListener('click', async () => {
+      const base = 'http://127.0.0.1:8080/v1/projects/demo-reserva-portatiles/databases/(default)/documents/_smoke_test';
+      const id = 'ping-' + Date.now();
+      try {
+        const writeRes = await fetch(`${base}/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              mensaje: { stringValue: 'Hola desde Fase 0' },
+              creadoEn: { stringValue: new Date().toISOString() }
+            }
+          })
+        });
+        if (!writeRes.ok) throw new Error('Error al escribir: ' + writeRes.status);
+        const readRes = await fetch(`${base}/${id}`);
+        if (!readRes.ok) throw new Error('Error al leer: ' + readRes.status);
+        const doc = await readRes.json();
+        salida.textContent = JSON.stringify(doc, null, 2);
+      } catch (err) {
+        salida.textContent = 'Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>

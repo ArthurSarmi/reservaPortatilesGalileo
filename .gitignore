@@ -1,0 +1,30 @@
+# Dependencias
+node_modules/
+
+# Firebase
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+pubsub-debug.log*
+database-debug.log*
+auth-debug.log*
+storage-debug.log*
+*-debug.log
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+serviceAccountKey*.json
+
+# Build / dist
+dist/
+build/
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+desktop.ini

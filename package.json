@@ -1,0 +1,26 @@
+{
+  "name": "reservaportatiles",
+  "version": "1.0.0",
+  "description": "Aplicación web para reserva de carros y préstamo de portátiles del IES Galileo (Fase 0)",
+  "private": true,
+  "scripts": {
+    "emulators": "node scripts/with-java21.mjs emulators:start --project demo-reserva-portatiles",
+    "smoke": "node scripts/with-java21.mjs emulators:exec --project demo-reserva-portatiles --only firestore,auth,hosting \"node scripts/smoke-firestore.mjs\"",
+    "test": "npm.cmd run smoke"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArthurSarmi/reservaPortatilesGalileo.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ArthurSarmi/reservaPortatilesGalileo/issues"
+  },
+  "homepage": "https://github.com/ArthurSarmi/reservaPortatilesGalileo#readme",
+  "devDependencies": {
+    "firebase-tools": "^15.37.0"
+  }
+}

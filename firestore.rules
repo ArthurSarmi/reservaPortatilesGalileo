@@ -1,0 +1,15 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Reglas mínimas iniciales solo para prueba de Fase 0 en emulador local.
+    // Se sustituirán por reglas estrictas por rol en Fase 2/3/4.
+    match /_smoke_test/{docId} {
+      allow read, write: if true;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
