@@ -1,0 +1,6 @@
+id_prestamo,portatil_nombre,carro,alumno_nombre,curso,grupo,telefono_contacto,fecha_inicio,fecha_fin,estado_prestamo,estado_devolucion,notas
+PREST-001,BIBLIO 3,A,Alumno Ficticio Uno,2º ESO,A,600000001,2026-11-10,2026-11-28,activo,,Préstamo activo de prueba
+PREST-002,BIBLIO 8,A,Alumno Ficticio Dos,4º ESO,B,600000002,2026-11-18,2026-11-27,activo,,Próximo a vencer (prueba aviso 48h)
+PREST-003,BIBLIO 12,A,Alumno Ficticio Tres,1º BACH,A,600000003,2026-10-15,2026-10-30,devuelto,optimas_condiciones,En producción se purgaría nombre y teléfono al devolver
+PREST-004,BIBLIO 15,A,Alumno Ficticio Cuatro,2º DAW,A,600000004,2026-10-20,2026-11-05,devuelto,pequenos_desperfectos,Tecla suelta reportada al devolver
+PREST-005,BIBLIO 17,A,Alumno Ficticio Cinco,3º ESO,C,600000005,2026-11-01,2026-11-12,devuelto,no_apto,No carga batería; pasa a mantenimiento

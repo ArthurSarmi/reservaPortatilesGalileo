@@ -1,0 +1,57 @@
+[
+  {
+    "id": "RES-001",
+    "profesorEmail": "profesor01@ejemplo.invalid",
+    "carro": "B",
+    "tipo": "carro_completo",
+    "portatiles": [],
+    "fecha": "2026-12-01",
+    "franja": "M2",
+    "estado": "confirmada",
+    "observaciones": "Práctica de aula completa (dato sintético)"
+  },
+  {
+    "id": "RES-002",
+    "profesorEmail": "profesor02@ejemplo.invalid",
+    "carro": "C",
+    "tipo": "parcial",
+    "portatiles": ["MÚSICA 1", "MÚSICA 2", "MÚSICA 5"],
+    "fecha": "2026-12-01",
+    "franja": "M3",
+    "estado": "confirmada",
+    "observaciones": "Trabajo en pequeños grupos"
+  },
+  {
+    "id": "RES-003",
+    "profesorEmail": "profesor02@ejemplo.invalid",
+    "carro": "C",
+    "tipo": "parcial",
+    "portatiles": ["MÚSICA 6", "MÚSICA 7"],
+    "fecha": "2026-12-01",
+    "franja": "M3",
+    "estado": "confirmada",
+    "observaciones": "Segunda reserva parcial sin solape en el mismo carro y franja"
+  },
+  {
+    "id": "RES-004",
+    "profesorEmail": "profesor03@ejemplo.invalid",
+    "carro": "A",
+    "tipo": "parcial",
+    "portatiles": ["BIBLIO 1", "BIBLIO 2"],
+    "fecha": "2026-12-02",
+    "franja": "M4",
+    "estado": "cancelada_tardia",
+    "observaciones": "Cancelada con menos de 1 hora de antelación (caso límite)"
+  },
+  {
+    "id": "RES-005",
+    "profesorEmail": "profesor04@ejemplo.invalid",
+    "carro": "B",
+    "tipo": "carro_completo",
+    "portatiles": [],
+    "fecha": "2026-12-03",
+    "franja": "T2",
+    "estado": "no_presentado",
+    "observaciones": "No recogida en los primeros 15 minutos"
+  }
+]

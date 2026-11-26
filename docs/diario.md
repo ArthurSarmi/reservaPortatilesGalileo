@@ -25,4 +25,30 @@
 - **Decisión y por qué:**
   - **Descartar PHP y seguir stack nativo de Firebase:** PHP no se ejecuta en Firebase Hosting ni en Cloud Functions estándar; usar HTML/JS + Cloud Functions + Firestore cumple al 100 % el encargo y permite llevar la app a producción sin migrar.
   - **Mantener `firebase-tools@15.37.0` + Java 21 portable** en lugar de bajar a `firebase-tools@13` con Java 11, para no atar el proyecto a una versión antigua del CLI de cara a exportar y contenerizar la app en Fase 4.
-- **Commit(s) relacionados:** Commit inicial de cierre de Fase 0 en rama `main` (remoto `origin` en `https://github.com/ArthurSarmi/reservaPortatilesGalileo.git`).
+- **Commit(s) relacionados:** `3b419bd` (cierre de Fase 0 en rama `main`, remoto `origin` en `https://github.com/ArthurSarmi/reservaPortatilesGalileo.git`).
+
+### 2026-11-26 · Fase 1 · Inventario de datos, minimización de menores y datos sintéticos
+
+- **Objetivo:** Definir el inventario completo de datos del sistema, identificar los datos personales y de menores, aplicar minimización RGPD y ampliar los datos sintéticos de prueba.
+- **Herramienta:** Antigravity CLI (modelo Gemini 4 Hydrogen (High)).
+- **Contexto que le diste:** `PLAN.md`, `guia/01-decision-y-riesgos.md`, `data/inventario_inicial.csv` y `datos-sinteticos/usuarios.csv`. Se excluyeron expresamente datos reales del centro.
+- **Prompt:**
+  > Okey, presentame las decisiones para valorar *(tras proponer los criterios de minimización de préstamos de menores y plazos abiertos en `PLAN.md`)*
+- **Qué devolvió:** El agente propuso tres decisiones concretas a valorar: (1) purgar nombre y teléfono de los alumnos al devolver el portátil vs conservar todo el curso, (2) antelación del aviso de fin de préstamo (24 h, 48 h o 72 h), y (3) generar el borrador completo de Fase 1 para revisarlo juntos.
+- **Qué revisaste y qué encontraste:** Al revisar la tabla de inventario en `docs/datos.md` comprobamos la diferencia entre datos seudonimizados (`uid` de Firebase o IDs internos en logs, que siguen siendo dato personal) y datos verdaderamente anonimizados (purga irreversible de nombre y teléfono al devolver el equipo, conservando solo curso, grupo e incidencia técnica). También se detectó el caso límite de qué hacer si el equipo vuelve en mal estado (`no_apto` o `pequenos_desperfectos`).
+- **Qué hiciste:** Se aprobó la minimización estricta en devoluciones sin incidencias y se añadió el punto pendiente a confirmar con Soraya para retención temporal acotada (15 días) solo si hay desperfectos graves. Se crearon `docs/datos.md`, `datos-sinteticos/alumnos_prestamos.csv` y `datos-sinteticos/reservas_prueba.json`.
+- **Decisión y por qué:** Guardar nombre y teléfono del menor únicamente mientras el préstamo está activo (y purgarlos al devolver) reduce drásticamente el riesgo de fuga de datos de menores frente a conservarlos todo el curso. Para el aviso de devolución se fijaron **48 horas** de antelación (frente a 24 h, que da poco margen al alumno para traer el equipo si se le olvida en casa).
+- **Commit(s) relacionados:** Commit de cierre de Fase 1 en rama `main`.
+
+### 2026-11-26 · Fase 1 · Matriz de IA, lectura crítica del encargo y análisis de riesgos
+
+- **Objetivo:** Delimitar qué tareas resuelve código determinista frente a IA, detectar incoherencias entre la transcripción original y `PLAN.md`, y priorizar riesgos reales del proyecto.
+- **Herramienta:** Antigravity CLI (modelo Gemini 4 Hydrogen (High)).
+- **Contexto que le diste:** `docs/encargo/transcripcion.md`, `PLAN.md`, `docs/correo_reserva.md` y `docs/datos.md`.
+- **Prompt:**
+  > *(Generación y revisión del análisis de Fase 1 a partir de la decisión aprobada:)* Sí, redactar borrador completo de docs/datos.md, datos-sinteticos/ y docs/fase1-decision-riesgos.md para revisarlo juntos
+- **Qué devolvió:** Un documento estructurado (`docs/fase1-decision-riesgos.md`) con la matriz de 10 tareas (todas deterministas o decisión humana, ninguna con IA en ejecución), la lista de qué puede recibir la IA en desarrollo, tres incoherencias entre `transcripcion.md` y `PLAN.md`, el mapa de la IA y cinco riesgos con mitigaciones.
+- **Qué revisaste y qué encontraste:** Contrastando `transcripcion.md` con `PLAN.md` y `data/inventario_inicial.csv` se confirmaron tres puntos críticos: (1) la transcripción dice 10 y luego 20 portátiles por carro frente a los 55 reales (17/15/23), (2) la transcripción limita el préstamo al carro A frente al modo configurable por carro de `PLAN.md`, y (3) `PLAN.md` añade bloqueo en la 5.ª semana y doble control presencial (hoja de papel + QR). También se verificó que la sugerencia de carro libre no necesita ML sino un filtro determinista.
+- **Qué hiciste:** Se aceptó mantener 100 % determinista la lógica de negocio y dejar la decisión de bloqueo por mal estado exclusivamente en manos de la coordinadora TIC (`PLAN.md` §6), añadiendo como mitigación operativa un respaldo manual para Conserjería/TIC por si un docente no lleva móvil al escanear el QR.
+- **Decisión y por qué:** No usar IA dentro de la aplicación en producción evita alucinaciones en reglas exactas (disponibilidad, penalizaciones) y evita enviar datos personales o de menores a modelos externos.
+- **Commit(s) relacionados:** Commit de cierre de Fase 1 en rama `main`.
