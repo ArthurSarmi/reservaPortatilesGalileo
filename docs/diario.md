@@ -38,7 +38,7 @@
 - **Qué revisaste y qué encontraste:** Al revisar la tabla de inventario en `docs/datos.md` comprobamos la diferencia entre datos seudonimizados (`uid` de Firebase o IDs internos en logs, que siguen siendo dato personal) y datos verdaderamente anonimizados (purga irreversible de nombre y teléfono al devolver el equipo, conservando solo curso, grupo e incidencia técnica). También se detectó el caso límite de qué hacer si el equipo vuelve en mal estado (`no_apto` o `pequenos_desperfectos`).
 - **Qué hiciste:** Se aprobó la minimización estricta en devoluciones sin incidencias y se añadió el punto pendiente a confirmar con Soraya para retención temporal acotada (15 días) solo si hay desperfectos graves. Se crearon `docs/datos.md`, `datos-sinteticos/alumnos_prestamos.csv` y `datos-sinteticos/reservas_prueba.json`.
 - **Decisión y por qué:** Guardar nombre y teléfono del menor únicamente mientras el préstamo está activo (y purgarlos al devolver) reduce drásticamente el riesgo de fuga de datos de menores frente a conservarlos todo el curso. Para el aviso de devolución se fijaron **48 horas** de antelación (frente a 24 h, que da poco margen al alumno para traer el equipo si se le olvida en casa).
-- **Commit(s) relacionados:** Commit de cierre de Fase 1 en rama `main`.
+- **Commit(s) relacionados:** `4b4e200` (cierre de Fase 1 en rama `main`).
 
 ### 2026-11-26 · Fase 1 · Matriz de IA, lectura crítica del encargo y análisis de riesgos
 
@@ -51,4 +51,30 @@
 - **Qué revisaste y qué encontraste:** Contrastando `transcripcion.md` con `PLAN.md` y `data/inventario_inicial.csv` se confirmaron tres puntos críticos: (1) la transcripción dice 10 y luego 20 portátiles por carro frente a los 55 reales (17/15/23), (2) la transcripción limita el préstamo al carro A frente al modo configurable por carro de `PLAN.md`, y (3) `PLAN.md` añade bloqueo en la 5.ª semana y doble control presencial (hoja de papel + QR). También se verificó que la sugerencia de carro libre no necesita ML sino un filtro determinista.
 - **Qué hiciste:** Se aceptó mantener 100 % determinista la lógica de negocio y dejar la decisión de bloqueo por mal estado exclusivamente en manos de la coordinadora TIC (`PLAN.md` §6), añadiendo como mitigación operativa un respaldo manual para Conserjería/TIC por si un docente no lleva móvil al escanear el QR.
 - **Decisión y por qué:** No usar IA dentro de la aplicación en producción evita alucinaciones en reglas exactas (disponibilidad, penalizaciones) y evita enviar datos personales o de menores a modelos externos.
-- **Commit(s) relacionados:** Commit de cierre de Fase 1 en rama `main`.
+- **Commit(s) relacionados:** `4b4e200` (cierre de Fase 1 en rama `main`).
+
+### 2026-11-26 · Fase 2 · Decisiones técnicas, modelo de datos en Firestore y método SDD+TDD
+
+- **Objetivo:** Cerrar el stack técnico, el modelo de datos con control de concurrencia, los criterios de aceptación y el método de desarrollo antes de escribir código de producción.
+- **Herramienta:** Antigravity CLI (modelo Gemini 4 Hydrogen (High)).
+- **Contexto que le diste:** `PLAN.md`, `docs/datos.md`, `docs/fase1-decision-riesgos.md` y `guia/02-especificacion-contexto-prompts.md`.
+- **Prompt:**
+  > *(Elección tras las 4 preguntas de Fase 2:)* TypeScript sobre Node.js para Cloud Functions; HTML + CSS + TypeScript modular con Vite para Firebase Hosting; método híbrido SDD + TDD; asegurar primero el Nivel mínimo al 100 % con pruebas y añadir la Ampliación progresivamente.
+- **Qué devolvió:** Redactó `docs/decisiones.md` (comparando alternativas para Functions, frontend, concurrencia en Firestore, correo local vs producción y despliegue) y `docs/especificacion.md` (requisitos RF-1.1 a RF-5.7 con criterios de aceptación, modelo de 9 colecciones, máquinas de estado y bocetos de pantallas).
+- **Qué revisaste y qué encontraste:** En el modelado de Firestore se comprobó que hacer una consulta por `fecha` y `franja` dentro de `runTransaction` no bloquea por sí sola documentos inexistentes si dos usuarios reservan simultáneamente. Además se fijaron valores explícitos para lo que `PLAN.md` dejaba abierto (OTP de 6 dígitos con 10 min de caducidad y máx. 5 intentos; bloqueo 5/10 durante 7 días naturales; observaciones acotadas a 300 caracteres).
+- **Qué hiciste:** Se aprobó el documento `bloqueos_franja/{fecha}_{franjaId}_{carroId}` actualizado atómicamente en transacción como mecanismo de bloqueo, y se decidió asegurar el Nivel mínimo completo con pruebas antes de pasar a la ampliación.
+- **Decisión y por qué:** Descartar Python para Functions y React para frontend reduce la complejidad del proyecto y evita mantener dos runtimes distintos; el enfoque híbrido SDD + TDD permite usar la especificación como contrato de pantallas y los tests previos como puerta de calidad en las reglas exactas.
+- **Commit(s) relacionados:** Commit de cierre de Fase 2 en rama `main`.
+
+### 2026-11-26 · Fase 2 · Fichero de contexto (`GEMINI.md`) y prompts versionados con casos adversos
+
+- **Objetivo:** Crear un fichero de contexto breve y útil para el agente con exclusiones, y diseñar los prompts `v1`/`v2` de Pieza 1 (redacción, código y soporte) junto con casos límite y adversos.
+- **Herramienta:** Antigravity CLI (modelo Gemini 4 Hydrogen (High)).
+- **Contexto que le diste:** `docs/especificacion.md`, `docs/decisiones.md` y `guia/02-especificacion-contexto-prompts.md` (sección de contexto, exclusiones e inyección de prompts).
+- **Prompt:**
+  > *(Generación guiada de contexto y batería de prompts `v1` vs `v2` con casos normales, límite y adversos en `observaciones` según Fase 2).*
+- **Qué devolvió:** `GEMINI.md` (~28 líneas), `.geminiignore`, seis prompts en `prompts/` (`v1` y `v2` de redacción, código y soporte) y `prompts/casos-prueba.md` con 10 casos (`CP-01`..`CP-10`), incluidos `CP-09` (inyección de prompts) y `CP-10` (XSS/caracteres de control).
+- **Qué revisaste y qué encontraste:** Al revisar la tabla comparativa de `prompts/casos-prueba.md` se detectó que redactaba la mejora de `v1` a `v2` como si ya se hubieran ejecutado ambos en código, cuando el código de Pieza 1 aún no se ha implementado (es Fase 3). También se verificó que `GEMINI.md` no repitiera párrafos largos de `docs/especificacion.md`.
+- **Qué hiciste:** Se corrigió la redacción de `prompts/casos-prueba.md` para dejar claro que en Fase 2 se evalúan las restricciones cubiertas por cada prompt y que la validación en ejecución se hará en Fase 3. Se mantuvo `GEMINI.md` breve con comandos reales (`npm.cmd run ...`) y reglas inviolables.
+- **Decisión y por qué:** Delimitar datos no fiables en `<datos_usuario_no_fiables>` en el prompt de soporte, bloquear `.env` en `.geminiignore` y exigir `textContent` + `escapeHtml()` desde el propio prompt reduce el riesgo real de XSS almacenado y de inyección indirecta al depurar.
+- **Commit(s) relacionados:** Commit de cierre de Fase 2 en rama `main`.

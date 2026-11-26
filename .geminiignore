@@ -1,0 +1,15 @@
+# Ficheros sensibles o generados excluidos del contexto del agente
+.env
+.env.*
+!.env.example
+serviceAccountKey*.json
+*.pem
+*.key
+
+# Dependencias, compilados y logs locales
+node_modules/
+functions/node_modules/
+dist/
+functions/lib/
+.firebase/
+*-debug.log*
