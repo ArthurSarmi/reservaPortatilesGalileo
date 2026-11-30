@@ -78,3 +78,15 @@
 - **Qué hiciste:** Se corrigió la redacción de `prompts/casos-prueba.md` para dejar claro que en Fase 2 se evalúan las restricciones cubiertas por cada prompt y que la validación en ejecución se hará en Fase 3. Se mantuvo `GEMINI.md` breve con comandos reales (`npm.cmd run ...`) y reglas inviolables.
 - **Decisión y por qué:** Delimitar datos no fiables en `<datos_usuario_no_fiables>` en el prompt de soporte, bloquear `.env` en `.geminiignore` y exigir `textContent` + `escapeHtml()` desde el propio prompt reduce el riesgo real de XSS almacenado y de inyección indirecta al depurar.
 - **Commit(s) relacionados:** Commit de cierre de Fase 2 en rama `main`.
+
+### 2026-11-30 · Fase 3 · Andamiaje técnico y cierre documental
+
+- **Objetivo:** Dejar listo el entorno de desarrollo (Vite + TypeScript, Cloud Functions TS, Vitest, emuladores) y la documentación de trabajo (agentes, skill) antes de implementar las piezas funcionales.
+- **Herramienta:** OpenCode (modelo Beam Free), con permisos de lectura/escritura en el workspace y ejecución de comandos en PowerShell.
+- **Contexto que le diste:** `PLAN.md`, `docs/especificacion.md`, `docs/decisiones.md`, `guia/03-desarrollo-con-agentes.md`, `GEMINI.md`, estado de Git y archivos existentes.
+- **Prompt:** Revisar en qué fase/punto nos quedamos, validar el andamiaje (tests + lint + build de functions) y commitearlo; después actualizar diario y docs de agentes/skill antes de empezar Pieza 1.
+- **Qué devolvió:** El andamiaje compilaba y los 10 tests unitarios pasaban; se commiteó en `1eecf35`. Se añadieron `docs/agentes.md` y la skill `skills/cargar-inventario`.
+- **Qué revisaste y qué encontraste:** Se detectó que `functions/lib/` y `tsconfig.tsbuildinfo` (artefactos de build) habían quedado staged; se retiraron del commit y se añadieron a `.gitignore` para no ensuciar el historial.
+- **Qué hiciste:** Aceptado el andamiaje tal cual; corregido el staging; commiteado; documentado el flujo de agentes y la skill.
+- **Decisión y por qué:** Commitear el andamiaje antes de las piezas permite una línea base clara y reversible; ignorar artefactos de build mantiene el repositorio reproducible con `npm run build`.
+- **Commit(s) relacionados:** `1eecf35` (andamiaje), y el commit de documentación posterior.
