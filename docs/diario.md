@@ -200,3 +200,14 @@
 - **Qué hiciste:** Aceptado tal cual.
 - **Decisión y por qué:** El Dockerfile permite al profesor/profesorado validar en un entorno limpio sin depender del equipo del aula.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 5 · Cierre del proyecto
+
+- **Objetivo:** Cerrar el proyecto: limpieza de temporales, README final, Dockerfile y entrada final del diario.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** Estado final del repositorio.
+- **Prompt:** Limpiar archivos temporales, actualizar README y Dockerfile, añadir entrada final.
+- **Qué devolvió:** Proyecto listo para entrega. 34 tests unitarios + 12 tests de rules pasando. Build OK.
+- **Qué revisaste y qué encontraste:** Se eliminaron logs de emulador. Se documentó la limitación del emulador de functions en el README.
+- **Qué hiciste:** Aceptado tal cual.
+- **Decisión y por qué:** El proyecto cumple el nivel mínimo y la ampliación; queda pendiente la validación del emulador de functions en un equipo con Docker.
+- **Commit(s) relacionados:** Pendiente.
