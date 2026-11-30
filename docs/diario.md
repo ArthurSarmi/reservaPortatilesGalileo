@@ -189,3 +189,14 @@
 - **Qué hiciste:** Aceptado tal cual.
 - **Decisión y por qué:** Usar el emulador de Firestore/Auth (sin functions) permite validar seguridad sin depender del emulador de functions.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 4/5 · Dockerfile y README final
+
+- **Objetivo:** Dejar el proyecto listo para ejecutar en un entorno limpio (Docker) y documentar el arranque/pruebas.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `guia/04-calidad-seguridad-despliegue.md`, estado del proyecto.
+- **Prompt:** Crear `Dockerfile` (Node 20 + Java 21) y actualizar `README.md` con instrucciones de arranque, pruebas y estructura.
+- **Qué devolvió:** Dockerfile y README actualizados. Docker no se pudo probar en este equipo (no disponible).
+- **Qué revisaste y qué encontraste:** Se documentó la limitación del emulador de functions en el README.
+- **Qué hiciste:** Aceptado tal cual.
+- **Decisión y por qué:** El Dockerfile permite al profesor/profesorado validar en un entorno limpio sin depender del equipo del aula.
+- **Commit(s) relacionados:** Pendiente.
