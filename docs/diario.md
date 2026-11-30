@@ -178,3 +178,14 @@
 - **Qué hiciste:** Aceptado tal cual; pendiente pruebas con emulador.
 - **Decisión y por qué:** Las tareas programadas son idempotentes (marcan flags) para evitar correos duplicados.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 4 · Tests de seguridad (rules)
+
+- **Objetivo:** Validar las reglas de Firestore con `@firebase/rules-unit-testing` (carros, portátiles, usuarios, auth_otps, reservas, préstamos).
+- **Herramienta:** OpenCode (modelo Beam Free), emulador de Firestore/Auth.
+- **Contexto que le diste:** `firestore.rules`, `tests/rules/firestore.rules.test.ts`.
+- **Prompt:** Crear tests de rules para lectura/escritura por rol y ejecutarlos con `npm.cmd run test:rules`.
+- **Qué devolvió:** 12 tests pasando. Se ajustó el comando `test:rules` para usar la ruta absoluta de node (limitación del entorno).
+- **Qué revisaste y qué encontraste:** Las reglas bloquean correctamente a profesores en préstamos y escritura de inventario. Sin fallos.
+- **Qué hiciste:** Aceptado tal cual.
+- **Decisión y por qué:** Usar el emulador de Firestore/Auth (sin functions) permite validar seguridad sin depender del emulador de functions.
+- **Commit(s) relacionados:** Pendiente.

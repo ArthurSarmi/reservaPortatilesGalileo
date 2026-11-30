@@ -12,9 +12,10 @@
     "smoke": "node scripts/with-java21.mjs emulators:exec --project demo-reserva-portatiles --only firestore,auth,hosting \"node scripts/smoke-firestore.mjs\"",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:rules": "node scripts/with-java21.mjs emulators:exec --project demo-reserva-portatiles --only firestore,auth \"npx vitest run tests/rules\"",
+    "test:rules": "node scripts/with-java21.mjs emulators:exec --project demo-reserva-portatiles --only firestore,auth \"E:\\DWEC\\SOFTWARE\\node-v26.8.2-win-x64\\node.exe node_modules/vitest/vitest.mjs run tests/rules\"",
     "test:unit": "vitest run tests/unit",
     "inventario:load": "node scripts/cargar-inventario.mjs",
+    "usuarios:seed": "node scripts/seed-usuarios.mjs",
     "lint": "tsc --noEmit",
     "functions:build": "cd functions && npm run build",
     "functions:serve": "node scripts/with-java21.mjs emulators:start --project demo-reserva-portatiles --only functions,firestore,auth"
