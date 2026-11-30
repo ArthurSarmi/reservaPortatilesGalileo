@@ -90,3 +90,14 @@
 - **Qué hiciste:** Aceptado el andamiaje tal cual; corregido el staging; commiteado; documentado el flujo de agentes y la skill.
 - **Decisión y por qué:** Commitear el andamiaje antes de las piezas permite una línea base clara y reversible; ignorar artefactos de build mantiene el repositorio reproducible con `npm run build`.
 - **Commit(s) relacionados:** `1eecf35` (andamiaje), y el commit de documentación posterior.
+### 2026-11-30 · Fase 3 · Pieza 1 (parte 1): funciones puras de inventario y reglas Firestore
+
+- **Objetivo:** Implementar la base de inventario: funciones puras (parseo CSV, estados, modos) con TDD, tests unitarios y reglas de Firestore con aislamiento por rol.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `docs/especificacion.md` (RF-1.1 a RF-1.4, modelo de datos), `data/inventario_inicial.csv`, `guia/03-desarrollo-con-agentes.md`.
+- **Prompt:** Implementar `src/utils/inventario.ts` con parseo CSV y validaciones, tests en `tests/unit/inventario.test.ts`, y actualizar `firestore.rules` para carros/portátiles/usuarios/franjas.
+- **Qué devolvió:** 7 tests nuevos (17 en total) pasando; lint OK. Reglas con helpers `isSignedIn/isTic/isAdmin`.
+- **Qué revisaste y qué encontraste:** Se verificó que la carga real del CSV produce 3 carros y 55 portátiles con avisos de incompletos (>=18). No se detectaron fallos.
+- **Qué hiciste:** Aceptado tal cual; pendiente commit/push tras tu confirmación.
+- **Decisión y por qué:** Empezar por funciones puras y reglas (TDD) antes de la UI permite validar la lógica sin emulador y deja la seguridad definida desde el inicio.
+- **Commit(s) relacionados:** Pendiente.

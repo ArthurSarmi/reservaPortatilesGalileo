@@ -2,8 +2,44 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Reglas mínimas iniciales solo para prueba de Fase 0 en emulador local.
-    // Se sustituirán por reglas estrictas por rol en Fase 2/3/4.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function role() {
+      return isSignedIn() ? request.auth.token.role : null;
+    }
+    function isAdmin() {
+      return isSignedIn() && role() == 'admin';
+    }
+    function isTic() {
+      return isSignedIn() && (role() == 'coordinadora_tic' || role() == 'admin');
+    }
+
+    // Inventario (Pieza 1): lectura para cualquier usuario autenticado; escritura solo TIC/admin.
+    match /carros/{carroId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isTic();
+    }
+
+    match /portatiles/{portatilId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isTic();
+    }
+
+    // Usuarios autorizados: lectura propia o TIC; escritura admin o TIC para docentes.
+    match /usuarios/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isTic());
+      allow create, update, delete: if isAdmin() || (isTic() && (!('rol' in request.resource.data) || request.resource.data.rol == 'profesor'));
+    }
+
+    // Franjas: lectura autenticada; escritura solo admin.
+    match /franjas/{franjaId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Colecciones de fases posteriores: denegadas por defecto hasta implementarlas.
+    // _smoke_test se mantiene para la prueba mínima de Fase 0 (emulador).
     match /_smoke_test/{docId} {
       allow read, write: if true;
     }
