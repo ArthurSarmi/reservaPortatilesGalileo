@@ -87,3 +87,39 @@ export function validarReservaInput(input: {
   if (input.observaciones && input.observaciones.length > 300) errores.push('observaciones demasiado largas');
   return errores;
 }
+
+export function semanasConsecutivas(
+  reservasPrevias: { fecha: string; franjaId: string }[],
+  nuevaFecha: string,
+  nuevaFranjaId: string
+): number {
+  let count = 1;
+  const fechaBase = new Date(nuevaFecha + 'T00:00:00');
+  for (let i = 1; i <= 4; i++) {
+    const prev = new Date(fechaBase);
+    prev.setDate(prev.getDate() - 7 * i);
+    const prevStr = prev.toISOString().slice(0, 10);
+    const existe = reservasPrevias.some(
+      (r) => r.fecha === prevStr && r.franjaId === nuevaFranjaId
+    );
+    if (existe) count++;
+    else break;
+  }
+  return count;
+}
+
+export function avisoUsoReiterado(
+  reservasPrevias: { fecha: string; franjaId: string }[],
+  nuevaFecha: string,
+  nuevaFranjaId: string
+): boolean {
+  return semanasConsecutivas(reservasPrevias, nuevaFecha, nuevaFranjaId) >= 4;
+}
+
+export function bloqueoQuintaSemana(
+  reservasPrevias: { fecha: string; franjaId: string }[],
+  nuevaFecha: string,
+  nuevaFranjaId: string
+): boolean {
+  return semanasConsecutivas(reservasPrevias, nuevaFecha, nuevaFranjaId) >= 5;
+}

@@ -1,4 +1,4 @@
-// Cloud Functions — Reserva y Préstamo de Portátiles (IES Galileo)
+﻿// Cloud Functions — Reserva y Préstamo de Portátiles (IES Galileo)
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -12,6 +12,8 @@ import {
   hayConflicto,
   franjaReservable,
 } from './utils/reservas';
+import { generarCorreoConfirmacion } from './utils/correo';
+import { avisoUsoReiterado, bloqueoQuintaSemana } from './utils/reservas';
 import {
   validarPrestamoInput,
   estadoDevolucionValido,
@@ -19,6 +21,17 @@ import {
 } from './utils/prestamos';
 
 initializeApp();
+const FRANJA_HORA: Record<string, string> = {
+  M1: '08:15', M2: '09:10', M3: '10:05', MR: '10:55',
+  M4: '11:20', M5: '12:15', M6: '13:10', M7: '14:10',
+  T1: '15:45', T2: '16:35', T3: '17:25', TR: '18:15',
+  T4: '18:35', T5: '19:25', T6: '20:15',
+};
+
+function esRolAutorizadoReserva(rol: string): boolean {
+  return rol === 'profesor' || rol === 'coordinadora_tic' || rol === 'admin';
+}
+
 
 const db = getFirestore();
 
@@ -159,16 +172,6 @@ export const healthCheck = onCall(async () => {
   return { status: 'ok', fase: 'pieza2' };
 });
 
-const FRANJA_HORA: Record<string, string> = {
-  M1: '08:15', M2: '09:10', M3: '10:05', MR: '10:55',
-  M4: '11:20', M5: '12:15', M6: '13:10', M7: '14:10',
-  T1: '15:45', T2: '16:35', T3: '17:25', TR: '18:15',
-  T4: '18:35', T5: '19:25', T6: '20:15',
-};
-
-function esRolAutorizadoReserva(rol: string): boolean {
-  return rol === 'profesor' || rol === 'coordinadora_tic' || rol === 'admin';
-}
 
 export const crearReserva = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Login requerido.');
@@ -228,6 +231,20 @@ export const crearReserva = onCall(async (request) => {
     }
   }
 
+  // Historial para aviso/bloqueo de uso reiterado (mismo día y franja)
+  const histSnap = await db.collection('reservas')
+    .where('profesorUid', '==', uid)
+    .where('franjaId', '==', data.franjaId)
+    .get();
+  const previas = histSnap.docs
+    .filter((doc) => doc.data().estado !== 'cancelada')
+    .map((doc) => ({ fecha: doc.data().fecha, franjaId: doc.data().franjaId }));
+
+  if (bloqueoQuintaSemana(previas, fechaStr, data.franjaId)) {
+    throw new HttpsError('failed-precondition', 'Bloqueado: 5.ª semana consecutiva en el mismo hueco.');
+  }
+  const aviso = avisoUsoReiterado(previas, fechaStr, data.franjaId);
+
   const bloqueoId = `${fechaStr}_${data.franjaId}_${data.carroId}`;
   const bloqueoRef = db.collection('bloqueos_franja').doc(bloqueoId);
   const reservaRef = db.collection('reservas').doc();
@@ -253,7 +270,7 @@ export const crearReserva = onCall(async (request) => {
       inicioIso: `${fechaStr}T${FRANJA_HORA[data.franjaId] || '00:00'}:00`,
       diaSemana: fecha.getDay(),
       estado: 'confirmada',
-      avisoReiterado: false,
+      avisoReiterado: aviso,
       observaciones: (data.observaciones || '').trim().slice(0, 300),
       qrToken: crypto.randomBytes(16).toString('hex'),
       recogidaEn: null,
@@ -281,16 +298,38 @@ export const crearReserva = onCall(async (request) => {
     }, { merge: true });
   });
 
-  // Correo (no bloqueante)
+  // Correo de confirmación (no bloqueante)
   try {
-    // placeholder: envío real con nodemailer se añadirá en Pieza 5
+    const html = generarCorreoConfirmacion({
+      profesorNombre: userData.nombre,
+      carroCodigo: carro.codigo,
+      carroNombre: carro.nombre,
+      fecha: fechaStr,
+      franjaEtiqueta: data.franjaId,
+      tipo: data.tipo === 'carro_completo' ? 'Carro completo' : 'Portátiles sueltos',
+      observaciones: (data.observaciones || '').trim().slice(0, 300),
+    });
+    const transporter = nodemailer.createTransport({
+      host: config.smtp.host,
+      port: config.smtp.port,
+      secure: false,
+      auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
+    });
+    await transporter.sendMail({
+      from: config.smtp.from,
+      to: userData.email,
+      subject: 'Confirmación de reserva — IES Galileo',
+      html,
+    });
     await db.collection('reservas').doc(reservaRef.id).update({ correoConfirmacionEstado: 'enviado' });
   } catch (e) {
+    console.error('Error enviando correo de confirmación:', e);
     await db.collection('reservas').doc(reservaRef.id).update({ correoConfirmacionEstado: 'error' });
   }
 
-  return { reservaId: reservaRef.id };
+  return { reservaId: reservaRef.id, avisoReiterado: aviso };
 });
+
 
 export const cancelarReserva = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Login requerido.');

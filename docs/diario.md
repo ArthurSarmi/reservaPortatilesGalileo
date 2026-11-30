@@ -156,3 +156,14 @@
 - **Qué hiciste:** Aceptado tal cual; pendiente pruebas con emulador.
 - **Decisión y por qué:** Centralizar la purga en el servidor garantiza que los datos del menor se borren siempre, independientemente del cliente.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 3 · Pieza 5 (mínimo): aviso 4ª semana, bloqueo 5ª y correo de confirmación
+
+- **Objetivo:** Completar el mínimo de Pieza 5: aviso por uso reiterado (4.ª semana), bloqueo en la 5.ª semana y envío real del correo de confirmación con la plantilla de `docs/correo_reserva.md`.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `docs/especificacion.md` (RF-5.1 a RF-5.3), `docs/correo_reserva.md`, `functions/src/utils/reservas.ts`.
+- **Prompt:** Integrar `avisoUsoReiterado`/`bloqueoQuintaSemana` en `crearReserva`, enviar correo con nodemailer y plantilla `generarCorreoConfirmacion`, marcar `correoConfirmacionEstado`.
+- **Qué devolvió:** Build de functions OK. Si el correo falla, la reserva se conserva y se marca `error`.
+- **Qué revisaste y qué encontraste:** Se verificó que el aviso se devuelve al cliente y que el bloqueo lanza `failed-precondition`. Sin fallos de compilación.
+- **Qué hiciste:** Aceptado tal cual; pendiente pruebas con emulador.
+- **Decisión y por qué:** El correo se envía tras la transacción (no bloqueante) para no perder la reserva si SMTP falla.
+- **Commit(s) relacionados:** Pendiente.
