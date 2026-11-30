@@ -28,3 +28,7 @@ build/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Build artifacts
+functions/lib/
+tsconfig.tsbuildinfo
