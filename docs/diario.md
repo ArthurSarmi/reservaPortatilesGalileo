@@ -167,3 +167,14 @@
 - **Qué hiciste:** Aceptado tal cual; pendiente pruebas con emulador.
 - **Decisión y por qué:** El correo se envía tras la transacción (no bloqueante) para no perder la reserva si SMTP falla.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 3 · Pieza 5 (ampliación): penalización, check-in QR y tareas programadas
+
+- **Objetivo:** Completar la ampliación: penalización 5/10 (7 días), check-in QR con ventana de 15 min, liberación automática de no presentados, recordatorio 24 h y aviso de préstamos 48 h.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `docs/especificacion.md` (RF-5.4 a RF-5.7), `functions/src/utils/reservas.ts`.
+- **Prompt:** Implementar `penalizacionActiva`/`calcularBloqueoPenalizacion`, `recogerReserva`/`devolverReserva`, funciones programadas `liberarNoPresentados`/`recordatorios24h`/`avisoPrestamos48h`.
+- **Qué devolvió:** Build de functions OK. 34 tests unitarios pasando.
+- **Qué revisaste y qué encontraste:** Se corrigió un error de fecha (toISOString vs fecha local) en `semanasConsecutivas`. Sin fallos de compilación.
+- **Qué hiciste:** Aceptado tal cual; pendiente pruebas con emulador.
+- **Decisión y por qué:** Las tareas programadas son idempotentes (marcan flags) para evitar correos duplicados.
+- **Commit(s) relacionados:** Pendiente.

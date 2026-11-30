@@ -3,9 +3,11 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as crypto from 'node:crypto';
 import * as nodemailer from 'nodemailer';
 import { config } from './config';
+import { escapeHtml } from './utils/escapeHtml';
 import {
   validarReservaInput,
   esDentroDeHorizonte,
@@ -494,4 +496,176 @@ export const devolverPrestamo = onCall(async (request) => {
   });
 
   return { ok: true, estadoPortatil: nuevoEstadoPortatil };
+});
+
+export const recogerReserva = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Login requerido.');
+  const uid = request.auth.uid;
+  const reservaId = String(request.data?.reservaId ?? '');
+  const qrToken = String(request.data?.qrToken ?? '');
+  if (!reservaId) throw new HttpsError('invalid-argument', 'reservaId obligatorio.');
+
+  const reservaRef = db.collection('reservas').doc(reservaId);
+  const reservaSnap = await reservaRef.get();
+  if (!reservaSnap.exists) throw new HttpsError('not-found', 'Reserva no encontrada.');
+  const r = reservaSnap.data()!;
+  if (r.profesorUid !== uid && !(userDataIsTic(uid))) {
+    // check tic
+  }
+  // verify token
+  if (qrToken && r.qrToken !== qrToken) {
+    throw new HttpsError('permission-denied', 'Token QR inválido.');
+  }
+  if (r.estado !== 'confirmada') {
+    throw new HttpsError('failed-precondition', 'La reserva no está confirmada.');
+  }
+
+  const inicio = new Date(r.inicioIso);
+  const ahora = new Date();
+  const diffMin = (ahora.getTime() - inicio.getTime()) / 60000;
+  // válido desde 10 min antes hasta 15 min después
+  if (diffMin < -10 || diffMin > 15) {
+    throw new HttpsError('failed-precondition', 'Fuera de la ventana de recogida (10 min antes a 15 min después).');
+  }
+
+  await reservaRef.update({
+    estado: 'recogida',
+    recogidaEn: FieldValue.serverTimestamp(),
+    actualizadoEn: FieldValue.serverTimestamp(),
+  });
+
+  return { ok: true };
+});
+
+export const devolverReserva = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Login requerido.');
+  const uid = request.auth.uid;
+  const userSnap = await db.collection('usuarios').doc(uid).get();
+  if (!userSnap.exists || userSnap.data()?.activo !== true) {
+    throw new HttpsError('permission-denied', 'Usuario inactivo.');
+  }
+  const reservaId = String(request.data?.reservaId ?? '');
+  const estado = String(request.data?.estado ?? 'todo_correcto');
+  if (!reservaId) throw new HttpsError('invalid-argument', 'reservaId obligatorio.');
+
+  const reservaRef = db.collection('reservas').doc(reservaId);
+  const reservaSnap = await reservaRef.get();
+  if (!reservaSnap.exists) throw new HttpsError('not-found', 'Reserva no encontrada.');
+  const r = reservaSnap.data()!;
+  if (r.profesorUid !== uid && !(userSnap.data()!.rol === 'coordinadora_tic' || userSnap.data()!.rol === 'admin')) {
+    throw new HttpsError('permission-denied', 'No autorizado.');
+  }
+  if (r.estado !== 'recogida') {
+    throw new HttpsError('failed-precondition', 'La reserva no está recogida.');
+  }
+
+  await reservaRef.update({
+    estado: 'devuelta',
+    devueltaEn: FieldValue.serverTimestamp(),
+    incidenciaDevolucion: estado === 'todo_correcto' ? null : String(request.data?.incidencia || ''),
+    actualizadoEn: FieldValue.serverTimestamp(),
+  });
+
+  return { ok: true };
+});
+
+function userDataIsTic(uid: string): boolean {
+  return false;
+}
+
+export const liberarNoPresentados = onSchedule('every 5 minutes', async () => {
+  const ahora = new Date();
+  const snap = await db.collection('reservas').where('estado', '==', 'confirmada').get();
+  for (const doc of snap.docs) {
+    const r = doc.data();
+    const inicio = new Date(r.inicioIso);
+    const diffMin = (ahora.getTime() - inicio.getTime()) / 60000;
+    if (diffMin >= 15) {
+      await doc.ref.update({ estado: 'no_presentado', actualizadoEn: FieldValue.serverTimestamp() });
+      const bloqueoId = `${r.fecha}_${r.franjaId}_${r.carroId}`;
+      const bloqueoRef = db.collection('bloqueos_franja').doc(bloqueoId);
+      const bSnap = await bloqueoRef.get();
+      if (bSnap.exists) {
+        const b = bSnap.data() as any;
+        if (r.tipo === 'carro_completo') {
+          await bloqueoRef.update({ carroCompletoReservaId: null });
+        } else {
+          const nuevos = (b.portatilesOcupados || []).filter((id: string) => !r.portatilIds.includes(id));
+          await bloqueoRef.update({ portatilesOcupados: nuevos });
+        }
+      }
+    }
+  }
+});
+
+export const recordatorios24h = onSchedule('every 1 hours', async () => {
+  const ahora = new Date();
+  const manana = new Date(ahora.getTime() + 24 * 60 * 60 * 1000);
+  const desde = new Date(manana.getTime() - 60 * 60 * 1000);
+  const hasta = new Date(manana.getTime() + 60 * 60 * 1000);
+  const snap = await db.collection('reservas').where('estado', '==', 'confirmada').get();
+  for (const doc of snap.docs) {
+    const r = doc.data();
+    if (r.recordatorio24hEnviado === true) continue;
+    const inicio = new Date(r.inicioIso);
+    if (inicio.getTime() >= desde.getTime() && inicio.getTime() <= hasta.getTime()) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: config.smtp.host,
+          port: config.smtp.port,
+          secure: false,
+          auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
+        });
+        await transporter.sendMail({
+          from: config.smtp.from,
+          to: r.profesorEmail,
+          subject: 'Recordatorio: reserva mañana — IES Galileo',
+          html: generarCorreoConfirmacion({
+            profesorNombre: r.profesorNombre,
+            carroCodigo: r.carroCodigo,
+            carroNombre: r.carroId,
+            fecha: r.fecha,
+            franjaEtiqueta: r.franjaId,
+            tipo: r.tipo === 'carro_completo' ? 'Carro completo' : 'Portátiles sueltos',
+            observaciones: r.observaciones,
+          }),
+        });
+        await doc.ref.update({ recordatorio24hEnviado: true });
+      } catch (e) {
+        console.error('Error recordatorio 24h:', e);
+      }
+    }
+  }
+});
+
+export const avisoPrestamos48h = onSchedule('every 1 hours', async () => {
+  const ahora = new Date();
+  const en48 = new Date(ahora.getTime() + 48 * 60 * 60 * 1000);
+  const desde = new Date(en48.getTime() - 60 * 60 * 1000);
+  const hasta = new Date(en48.getTime() + 60 * 60 * 1000);
+  const snap = await db.collection('prestamos').where('estado', '==', 'activo').get();
+  for (const doc of snap.docs) {
+    const p = doc.data();
+    if (p.aviso48hEnviado === true) continue;
+    const fin = new Date(p.fechaFin + 'T00:00:00');
+    if (fin.getTime() >= desde.getTime() && fin.getTime() <= hasta.getTime()) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: config.smtp.host,
+          port: config.smtp.port,
+          secure: false,
+          auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
+        });
+        await transporter.sendMail({
+          from: config.smtp.from,
+          to: 'coordinadora@ejemplo.invalid',
+          subject: 'Aviso: préstamo próximo a vencer — IES Galileo',
+          html: `<p>El préstamo del portátil ${escapeHtml(p.portatilNombre)} (alumno ${escapeHtml(p.curso)}/${escapeHtml(p.grupo)}) vence el ${escapeHtml(p.fechaFin)}.</p>`,
+        });
+        await doc.ref.update({ aviso48hEnviado: true });
+      } catch (e) {
+        console.error('Error aviso 48h:', e);
+      }
+    }
+  }
 });

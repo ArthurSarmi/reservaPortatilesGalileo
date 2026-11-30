@@ -1,4 +1,4 @@
-// Lógica pura de reservas para Cloud Functions (duplicada del frontend).
+﻿// LÃ³gica pura de reservas para Cloud Functions (duplicada del frontend).
 export interface Franja {
   codigo: string;
   reservable: boolean;
@@ -75,15 +75,15 @@ export function validarReservaInput(input: {
 }): string[] {
   const errores: string[] = [];
   if (!input.carroId) errores.push('carroId obligatorio');
-  if (input.tipo !== 'carro_completo' && input.tipo !== 'parcial') errores.push('tipo inválido');
+  if (input.tipo !== 'carro_completo' && input.tipo !== 'parcial') errores.push('tipo invÃ¡lido');
   if (input.tipo === 'parcial' && (!input.portatilIds || input.portatilIds.length === 0)) {
-    errores.push('parcial requiere portátiles');
+    errores.push('parcial requiere portÃ¡tiles');
   }
   if (input.tipo === 'carro_completo' && input.portatilIds && input.portatilIds.length > 0) {
-    errores.push('carro completo no lleva portátiles concretos');
+    errores.push('carro completo no lleva portÃ¡tiles concretos');
   }
   if (!franjaReservable(input.franjaId)) errores.push('franja no reservable');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.fecha)) errores.push('fecha inválida');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.fecha)) errores.push('fecha invÃ¡lida');
   if (input.observaciones && input.observaciones.length > 300) errores.push('observaciones demasiado largas');
   return errores;
 }
@@ -98,7 +98,7 @@ export function semanasConsecutivas(
   for (let i = 1; i <= 4; i++) {
     const prev = new Date(fechaBase);
     prev.setDate(prev.getDate() - 7 * i);
-    const prevStr = prev.toISOString().slice(0, 10);
+    const prevStr = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-${String(prev.getDate()).padStart(2, '0')}`;
     const existe = reservasPrevias.some(
       (r) => r.fecha === prevStr && r.franjaId === nuevaFranjaId
     );
@@ -122,4 +122,16 @@ export function bloqueoQuintaSemana(
   nuevaFranjaId: string
 ): boolean {
   return semanasConsecutivas(reservasPrevias, nuevaFecha, nuevaFranjaId) >= 5;
+}
+
+export function penalizacionActiva(bloqueadoHasta: Date | null, ahora: Date): boolean {
+  return !!bloqueadoHasta && bloqueadoHasta.getTime() > ahora.getTime();
+}
+
+export function calcularBloqueoPenalizacion(reservas: { estado: string }[]): boolean {
+  const ultimas10 = reservas.slice(-10);
+  const canceladas = ultimas10.filter(
+    (r) => r.estado === 'cancelada' || r.estado === 'no_presentado'
+  ).length;
+  return canceladas >= 5;
 }
