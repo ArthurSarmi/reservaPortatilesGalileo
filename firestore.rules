@@ -54,6 +54,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Préstamos: solo TIC/admin leen y escriben (escritura real solo functions).
+    match /prestamos/{prestamoId} {
+      allow read: if isTic();
+      allow create, update, delete: if false;
+    }
+
     // Colecciones de fases posteriores: denegadas por defecto hasta implementarlas.
     // _smoke_test se mantiene para la prueba mínima de Fase 0 (emulador).
     match /_smoke_test/{docId} {

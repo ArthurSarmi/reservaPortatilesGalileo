@@ -12,6 +12,11 @@ import {
   hayConflicto,
   franjaReservable,
 } from './utils/reservas';
+import {
+  validarPrestamoInput,
+  estadoDevolucionValido,
+  portatilEstadoTrasDevolucion,
+} from './utils/prestamos';
 
 initializeApp();
 
@@ -337,4 +342,117 @@ export const cancelarReserva = onCall(async (request) => {
   });
 
   return { ok: true };
+});
+
+function esTicORol(rol: string): boolean {
+  return rol === 'coordinadora_tic' || rol === 'admin';
+}
+
+export const crearPrestamo = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Login requerido.');
+  const uid = request.auth.uid;
+  const userSnap = await db.collection('usuarios').doc(uid).get();
+  if (!userSnap.exists || userSnap.data()?.activo !== true) {
+    throw new HttpsError('permission-denied', 'Usuario inactivo.');
+  }
+  const userData = userSnap.data()!;
+  if (!esTicORol(userData.rol)) {
+    throw new HttpsError('permission-denied', 'Solo coordinadora TIC o admin pueden prestar.');
+  }
+
+  const data = request.data || {};
+  const errores = validarPrestamoInput(data);
+  if (errores.length > 0) throw new HttpsError('invalid-argument', errores.join('; '));
+
+  const portatilSnap = await db.collection('portatiles').doc(data.portatilId).get();
+  if (!portatilSnap.exists) throw new HttpsError('not-found', 'Portátil no existe.');
+  const portatil = portatilSnap.data()!;
+  if (portatil.estado !== 'disponible') {
+    throw new HttpsError('failed-precondition', 'Portátil no disponible.');
+  }
+  const carroSnap = await db.collection('carros').doc(portatil.carroId).get();
+  if (!carroSnap.exists) throw new HttpsError('not-found', 'Carro no existe.');
+  const carro = carroSnap.data()!;
+  if (carro.modo !== 'prestamo' && carro.modo !== 'ambos') {
+    throw new HttpsError('failed-precondition', 'El carro no permite préstamos.');
+  }
+
+  const prestamoRef = db.collection('prestamos').doc();
+  await db.runTransaction(async (tx) => {
+    const pSnap = await tx.get(db.collection('portatiles').doc(data.portatilId));
+    if (!pSnap.exists || pSnap.data()?.estado !== 'disponible') {
+      throw new HttpsError('failed-precondition', 'Portátil ya no disponible.');
+    }
+    tx.update(db.collection('portatiles').doc(data.portatilId), {
+      estado: 'prestado',
+      actualizadoEn: FieldValue.serverTimestamp(),
+    });
+    tx.set(prestamoRef, {
+      portatilId: data.portatilId,
+      portatilNombre: portatil.nombre,
+      carroId: portatil.carroId,
+      alumnoNombre: String(data.alumnoNombre).trim(),
+      curso: String(data.curso).trim(),
+      grupo: String(data.grupo).trim(),
+      telefonoContacto: String(data.telefonoContacto).trim(),
+      fechaInicio: data.fechaInicio,
+      fechaFin: data.fechaFin,
+      estado: 'activo',
+      estadoDevolucion: null,
+      notas: String(data.notas || '').trim().slice(0, 300),
+      aviso48hEnviado: false,
+      creadoPorUid: uid,
+      creadoEn: FieldValue.serverTimestamp(),
+      devueltoEn: null,
+    });
+  });
+
+  return { prestamoId: prestamoRef.id };
+});
+
+export const devolverPrestamo = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Login requerido.');
+  const uid = request.auth.uid;
+  const userSnap = await db.collection('usuarios').doc(uid).get();
+  if (!userSnap.exists || userSnap.data()?.activo !== true) {
+    throw new HttpsError('permission-denied', 'Usuario inactivo.');
+  }
+  if (!esTicORol(userSnap.data()!.rol)) {
+    throw new HttpsError('permission-denied', 'Solo coordinadora TIC o admin pueden devolver.');
+  }
+
+  const prestamoId = String(request.data?.prestamoId ?? '');
+  const estadoDevolucion = String(request.data?.estadoDevolucion ?? '');
+  if (!prestamoId) throw new HttpsError('invalid-argument', 'prestamoId obligatorio.');
+  if (!estadoDevolucionValido(estadoDevolucion)) {
+    throw new HttpsError('invalid-argument', 'estadoDevolucion inválido.');
+  }
+
+  const prestamoRef = db.collection('prestamos').doc(prestamoId);
+  const prestamoSnap = await prestamoRef.get();
+  if (!prestamoSnap.exists) throw new HttpsError('not-found', 'Préstamo no encontrado.');
+  const prestamo = prestamoSnap.data()!;
+  if (prestamo.estado !== 'activo') {
+    throw new HttpsError('failed-precondition', 'El préstamo no está activo.');
+  }
+
+  const nuevoEstadoPortatil = portatilEstadoTrasDevolucion(estadoDevolucion as any);
+
+  await db.runTransaction(async (tx) => {
+    tx.update(prestamoRef, {
+      estado: 'devuelto',
+      estadoDevolucion,
+      notas: String(request.data?.notas || prestamo.notas || '').trim().slice(0, 300),
+      devueltoEn: FieldValue.serverTimestamp(),
+      // Purga RGPD: borrar datos personales del menor
+      alumnoNombre: FieldValue.delete(),
+      telefonoContacto: FieldValue.delete(),
+    });
+    tx.update(db.collection('portatiles').doc(prestamo.portatilId), {
+      estado: nuevoEstadoPortatil,
+      actualizadoEn: FieldValue.serverTimestamp(),
+    });
+  });
+
+  return { ok: true, estadoPortatil: nuevoEstadoPortatil };
 });

@@ -145,3 +145,14 @@
 - **Qué hiciste:** Aceptado tal cual; pendiente pruebas con emulador (bloqueado por entorno).
 - **Decisión y por qué:** Mantener la lógica de transacción en el servidor garantiza atomicidad; el frontend solo consume el servicio.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 3 · Pieza 4: préstamos al alumnado
+
+- **Objetivo:** Implementar registro y devolución de préstamos con purga RGPD (borrado de nombre/teléfono al devolver) y UI para la coordinadora TIC.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `docs/especificacion.md` (RF-4.1, RF-4.2), `docs/datos.md`.
+- **Prompt:** Crear `crearPrestamo`/`devolverPrestamo` en Cloud Functions, reglas de `prestamos`, servicio frontend y vista de préstamos.
+- **Qué devolvió:** Build de functions y Vite OK. Devolución en `no_apto` pasa el portátil a mantenimiento; otros casos lo devuelven a disponible.
+- **Qué revisaste y qué encontraste:** Se verificó que la purga usa `FieldValue.delete()` y que las reglas solo permiten lectura a TIC. Sin fallos de compilación.
+- **Qué hiciste:** Aceptado tal cual; pendiente pruebas con emulador.
+- **Decisión y por qué:** Centralizar la purga en el servidor garantiza que los datos del menor se borren siempre, independientemente del cliente.
+- **Commit(s) relacionados:** Pendiente.

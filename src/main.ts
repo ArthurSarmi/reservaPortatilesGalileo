@@ -3,6 +3,8 @@ import { auth } from './firebase';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { solicitarCodigo, verificarCodigo } from './auth';
 import { listarMisReservas, cancelarReserva } from './services/reservas';
+import { listarPrestamos, crearPrestamo, devolverPrestamo } from './services/prestamos';
+import { listarPortatiles } from './services/inventario';
 import { suscribirCarros, suscribirPortatiles } from './services/inventario';
 import type { CarroDoc, PortatilDoc } from './services/inventario';
 
@@ -40,9 +42,10 @@ function renderInventario() {
       </section>`;
     })
     .join('');
-  contenido.innerHTML = `<div class="barra"><button id="btn-inv">Inventario</button><button id="btn-res">Mis reservas</button><button id="logout">Cerrar sesión</button></div>` + (html || '<p>Sin datos. Carga el inventario con <code>npm.cmd run inventario:load</code>.</p>');
+  contenido.innerHTML = `<div class="barra"><button id="btn-inv">Inventario</button><button id="btn-res">Mis reservas</button><button id="btn-pres">Préstamos</button><button id="logout">Cerrar sesión</button></div>` + (html || '<p>Sin datos. Carga el inventario con <code>npm.cmd run inventario:load</code>.</p>');
   document.getElementById('btn-inv')?.addEventListener('click', () => renderInventario());
   document.getElementById('btn-res')?.addEventListener('click', () => renderReservas());
+  document.getElementById('btn-pres')?.addEventListener('click', () => renderPrestamos());
   document.getElementById('logout')?.addEventListener('click', () => signOut(auth));
 }
 
@@ -104,6 +107,7 @@ async function renderReservas() {
     <h2>Mis reservas</h2><ul>${html || '<li>Sin reservas.</li>'}</ul>`;
   document.getElementById('btn-inv')?.addEventListener('click', () => renderInventario());
   document.getElementById('btn-res')?.addEventListener('click', () => renderReservas());
+  document.getElementById('btn-pres')?.addEventListener('click', () => renderPrestamos());
   document.getElementById('logout')?.addEventListener('click', () => signOut(auth));
   contenido.querySelectorAll('[data-cancel]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -113,6 +117,69 @@ async function renderReservas() {
         renderReservas();
       } catch (e: any) {
         alert(e?.message ?? 'Error al cancelar');
+      }
+    });
+  });
+}
+
+async function renderPrestamos() {
+  if (!contenido) return;
+  const prestamos = await listarPrestamos();
+  const portatiles = await listarPortatiles();
+  const disponibles = portatiles.filter((p) => p.estado === 'disponible');
+  const opts = disponibles.map((p) => `<option value="${p.id}">${escapeHtml(p.nombre)} (${escapeHtml(p.carroId)})</option>`).join('');
+  const html = prestamos
+    .map(
+      (p) =>
+        `<li>${escapeHtml(p.portatilNombre)} — ${escapeHtml(p.curso)}/${escapeHtml(p.grupo)} — ${p.fechaInicio} a ${p.fechaFin} — ${p.estado}${p.estado === 'activo' ? ` <button data-dev="${p.id}">Devolver</button>` : ''}</li>`
+    )
+    .join('');
+  contenido.innerHTML = `<div class="barra"><button id="btn-inv">Inventario</button><button id="btn-res">Mis reservas</button><button id="btn-pres">Préstamos</button><button id="logout">Cerrar sesión</button></div>
+    <h2>Préstamos</h2>
+    <form id="form-prestamo">
+      <label>Portátil: <select id="portatil" required>${opts}</select></label>
+      <label>Alumno: <input id="alumno" required></label>
+      <label>Curso: <input id="curso" required></label>
+      <label>Grupo: <input id="grupo" required></label>
+      <label>Teléfono: <input id="tel" required></label>
+      <label>Inicio: <input type="date" id="inicio" required></label>
+      <label>Fin: <input type="date" id="fin" required></label>
+      <label>Notas: <input id="notas"></label>
+      <button type="submit">Registrar préstamo</button>
+    </form>
+    <h3>Listado</h3><ul>${html || '<li>Sin préstamos.</li>'}</ul>`;
+  document.getElementById('btn-inv')?.addEventListener('click', () => renderInventario());
+  document.getElementById('btn-res')?.addEventListener('click', () => renderReservas());
+  document.getElementById('btn-pres')?.addEventListener('click', () => renderPrestamos());
+  document.getElementById('logout')?.addEventListener('click', () => signOut(auth));
+  document.getElementById('form-prestamo')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await crearPrestamo({
+        portatilId: (document.getElementById('portatil') as HTMLSelectElement).value,
+        alumnoNombre: (document.getElementById('alumno') as HTMLInputElement).value.trim(),
+        curso: (document.getElementById('curso') as HTMLInputElement).value.trim(),
+        grupo: (document.getElementById('grupo') as HTMLInputElement).value.trim(),
+        telefonoContacto: (document.getElementById('tel') as HTMLInputElement).value.trim(),
+        fechaInicio: (document.getElementById('inicio') as HTMLInputElement).value,
+        fechaFin: (document.getElementById('fin') as HTMLInputElement).value,
+        notas: (document.getElementById('notas') as HTMLInputElement).value.trim(),
+      });
+      renderPrestamos();
+    } catch (err: any) {
+      alert(err?.message ?? 'Error al registrar préstamo');
+    }
+  });
+  contenido.querySelectorAll('[data-dev]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = (btn as HTMLElement).dataset.dev!;
+      const estado = prompt('Estado devolución: optimas_condiciones, pequenos_desperfectos, no_apto');
+      if (!estado) return;
+      try {
+        await devolverPrestamo(id, estado);
+        renderPrestamos();
+      } catch (err: any) {
+        alert(err?.message ?? 'Error al devolver');
       }
     });
   });
