@@ -112,3 +112,14 @@
 - **Qué hiciste:** Aceptado tal cual; pendiente commit/push.
 - **Decisión y por qué:** Separar la carga inicial en script permite poblar el emulador sin código de producción; la UI de solo lectura prepara el terreno para la autenticación (Pieza 2).
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 3 · Pieza 2: acceso por código OTP y roles
+
+- **Objetivo:** Implementar autenticación por código de un solo uso (6 dígitos, 10 min, 5 intentos), emisión de custom token con rol y frontend de login.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `docs/especificacion.md` (RF-2.1 a RF-2.3), `functions/src/config.ts`, `firestore.rules`.
+- **Prompt:** Implementar `requestOtp` y `verifyOtp` en Cloud Functions, reglas para `auth_otps`, `src/auth.ts` y flujo de login en `src/main.ts`.
+- **Qué devolvió:** Build de functions y Vite OK. OTP se almacena como hash SHA-256+sal; respuesta idéntica para correos no autorizados.
+- **Qué revisaste y qué encontraste:** Se corrigió un paréntesis extra y un import no usado. Falta probar con SMTP local (Mailpit) y emulador de Auth.
+- **Qué hiciste:** Aceptado tal cual; pendiente pruebas de integración con emulador.
+- **Decisión y por qué:** Usar custom token de Firebase Auth permite roles en claims y reglas de seguridad sin gestionar sesiones propias.
+- **Commit(s) relacionados:** Pendiente.

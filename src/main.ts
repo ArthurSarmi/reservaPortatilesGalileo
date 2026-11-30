@@ -1,41 +1,14 @@
 // Punto de entrada del frontend — Reserva y Préstamo de Portátiles (IES Galileo)
 import { auth } from './firebase';
-import { signInAnonymously, onAuthStateChanged, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { solicitarCodigo, verificarCodigo } from './auth';
 import { suscribirCarros, suscribirPortatiles } from './services/inventario';
 import type { CarroDoc, PortatilDoc } from './services/inventario';
 
 const contenido = document.getElementById('contenido');
-
 let carros: CarroDoc[] = [];
 let portatiles: PortatilDoc[] = [];
-
-function render() {
-  if (!contenido) return;
-  const porCarro = new Map<string, PortatilDoc[]>();
-  for (const p of portatiles) {
-    if (!porCarro.has(p.carroId)) porCarro.set(p.carroId, []);
-    porCarro.get(p.carroId)!.push(p);
-  }
-
-  const html = carros
-    .map((c) => {
-      const pts = porCarro.get(c.codigo) ?? [];
-      const disponibles = pts.filter((p) => p.estado === 'disponible').length;
-      const items = pts
-        .map(
-          (p) =>
-            `<li>${escapeHtml(p.nombre)} — <span class="estado ${p.estado}">${p.estado}</span>${p.numeroSerie ? ` (Serie: ${escapeHtml(p.numeroSerie)})` : ''}</li>`
-        )
-        .join('');
-      return `<section class="carro">
-        <h3>Carro ${escapeHtml(c.codigo)} · ${escapeHtml(c.nombre)} <small>(modo: ${c.modo}, disponibles: ${disponibles}/${pts.length})</small></h3>
-        <ul>${items}</ul>
-      </section>`;
-    })
-    .join('');
-
-  contenido.innerHTML = html || '<p>Sin datos. Carga el inventario con <code>npm.cmd run inventario:load</code>.</p>';
-}
+let unsubs: (() => void)[] = [];
 
 function escapeHtml(text: string): string {
   return text
@@ -46,19 +19,84 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function renderInventario() {
+  if (!contenido) return;
+  const porCarro = new Map<string, PortatilDoc[]>();
+  for (const p of portatiles) {
+    if (!porCarro.has(p.carroId)) porCarro.set(p.carroId, []);
+    porCarro.get(p.carroId)!.push(p);
+  }
+  const html = carros
+    .map((c) => {
+      const pts = porCarro.get(c.codigo) ?? [];
+      const disponibles = pts.filter((p) => p.estado === 'disponible').length;
+      const items = pts
+        .map((p) => `<li>${escapeHtml(p.nombre)} — <span class="estado ${p.estado}">${p.estado}</span></li>`)
+        .join('');
+      return `<section class="carro">
+        <h3>Carro ${escapeHtml(c.codigo)} · ${escapeHtml(c.nombre)} <small>(modo: ${c.modo}, disponibles: ${disponibles}/${pts.length})</small></h3>
+        <ul>${items}</ul>
+      </section>`;
+    })
+    .join('');
+  contenido.innerHTML = `<div class="barra"><button id="logout">Cerrar sesión</button></div>` + (html || '<p>Sin datos. Carga el inventario con <code>npm.cmd run inventario:load</code>.</p>');
+  document.getElementById('logout')?.addEventListener('click', () => signOut(auth));
+}
+
+function renderLogin(mensaje = '') {
+  if (!contenido) return;
+  contenido.innerHTML = `
+    <form id="form-email">
+      <h2>Acceso por código</h2>
+      <label>Correo Educacyl: <input type="email" id="email" required></label>
+      <button type="submit">Enviar código</button>
+    </form>
+    ${mensaje ? `<p class="msg">${escapeHtml(mensaje)}</p>` : ''}
+  `;
+  document.getElementById('form-email')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = (document.getElementById('email') as HTMLInputElement).value.trim();
+    try {
+      const msg = await solicitarCodigo(email);
+      renderCodigo(email, msg);
+    } catch (err: any) {
+      renderLogin(err?.message ?? 'Error al solicitar código.');
+    }
+  });
+}
+
+function renderCodigo(email: string, mensaje = '') {
+  if (!contenido) return;
+  contenido.innerHTML = `
+    <form id="form-codigo">
+      <h2>Introduce el código</h2>
+      <p>Correo: ${escapeHtml(email)}</p>
+      <label>Código (6 dígitos): <input type="text" id="code" maxlength="6" required></label>
+      <button type="submit">Entrar</button>
+    </form>
+    ${mensaje ? `<p class="msg">${escapeHtml(mensaje)}</p>` : ''}
+  `;
+  document.getElementById('form-codigo')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = (document.getElementById('code') as HTMLInputElement).value.trim();
+    try {
+      await verificarCodigo(email, code);
+    } catch (err: any) {
+      renderCodigo(email, err?.message ?? 'Código incorrecto.');
+    }
+  });
+}
+
 onAuthStateChanged(auth, (user: User | null) => {
+  // limpiar suscripciones anteriores
+  unsubs.forEach((u) => u());
+  unsubs = [];
   if (user) {
-    suscribirCarros((c) => {
-      carros = c;
-      render();
-    });
-    suscribirPortatiles((p) => {
-      portatiles = p;
-      render();
-    });
+    unsubs.push(suscribirCarros((c) => { carros = c; renderInventario(); }));
+    unsubs.push(suscribirPortatiles((p) => { portatiles = p; renderInventario(); }));
   } else {
-    signInAnonymously(auth).catch((e) => {
-      if (contenido) contenido.textContent = `Error de autenticación: ${e.message}`;
-    });
+    carros = [];
+    portatiles = [];
+    renderLogin();
   }
 });

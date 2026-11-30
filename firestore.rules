@@ -38,6 +38,11 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // auth_otps: solo Cloud Functions (admin SDK). Clientes no acceden.
+    match /auth_otps/{docId} {
+      allow read, write: if false;
+    }
+
     // Colecciones de fases posteriores: denegadas por defecto hasta implementarlas.
     // _smoke_test se mantiene para la prueba mínima de Fase 0 (emulador).
     match /_smoke_test/{docId} {
