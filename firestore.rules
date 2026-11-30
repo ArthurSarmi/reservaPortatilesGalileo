@@ -43,6 +43,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Reservas: lectura por propietario o TIC; escritura solo Cloud Functions (admin SDK).
+    match /reservas/{reservaId} {
+      allow read: if isSignedIn() && (resource.data.profesorUid == request.auth.uid || isTic());
+      allow create, update, delete: if false;
+    }
+
+    // Bloqueos de franja: solo Cloud Functions.
+    match /bloqueos_franja/{docId} {
+      allow read, write: if false;
+    }
+
     // Colecciones de fases posteriores: denegadas por defecto hasta implementarlas.
     // _smoke_test se mantiene para la prueba mínima de Fase 0 (emulador).
     match /_smoke_test/{docId} {

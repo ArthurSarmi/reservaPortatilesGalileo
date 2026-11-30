@@ -2,6 +2,7 @@
 import { auth } from './firebase';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { solicitarCodigo, verificarCodigo } from './auth';
+import { listarMisReservas, cancelarReserva } from './services/reservas';
 import { suscribirCarros, suscribirPortatiles } from './services/inventario';
 import type { CarroDoc, PortatilDoc } from './services/inventario';
 
@@ -39,7 +40,9 @@ function renderInventario() {
       </section>`;
     })
     .join('');
-  contenido.innerHTML = `<div class="barra"><button id="logout">Cerrar sesión</button></div>` + (html || '<p>Sin datos. Carga el inventario con <code>npm.cmd run inventario:load</code>.</p>');
+  contenido.innerHTML = `<div class="barra"><button id="btn-inv">Inventario</button><button id="btn-res">Mis reservas</button><button id="logout">Cerrar sesión</button></div>` + (html || '<p>Sin datos. Carga el inventario con <code>npm.cmd run inventario:load</code>.</p>');
+  document.getElementById('btn-inv')?.addEventListener('click', () => renderInventario());
+  document.getElementById('btn-res')?.addEventListener('click', () => renderReservas());
   document.getElementById('logout')?.addEventListener('click', () => signOut(auth));
 }
 
@@ -84,6 +87,34 @@ function renderCodigo(email: string, mensaje = '') {
     } catch (err: any) {
       renderCodigo(email, err?.message ?? 'Código incorrecto.');
     }
+  });
+}
+
+async function renderReservas() {
+  if (!contenido || !auth.currentUser) return;
+  const reservas = await listarMisReservas(auth.currentUser.uid);
+  const html = reservas
+    .map(
+      (r) =>
+        `<li>${escapeHtml(r.fecha)} ${escapeHtml(r.franjaId)} — Carro ${escapeHtml(r.carroId)} (${r.tipo}) — ${r.estado}
+         ${r.estado === 'confirmada' ? `<button data-cancel="${r.id}">Cancelar</button>` : ''}</li>`
+    )
+    .join('');
+  contenido.innerHTML = `<div class="barra"><button id="btn-inv">Inventario</button><button id="btn-res">Mis reservas</button><button id="logout">Cerrar sesión</button></div>
+    <h2>Mis reservas</h2><ul>${html || '<li>Sin reservas.</li>'}</ul>`;
+  document.getElementById('btn-inv')?.addEventListener('click', () => renderInventario());
+  document.getElementById('btn-res')?.addEventListener('click', () => renderReservas());
+  document.getElementById('logout')?.addEventListener('click', () => signOut(auth));
+  contenido.querySelectorAll('[data-cancel]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = (btn as HTMLElement).dataset.cancel!;
+      try {
+        await cancelarReserva(id);
+        renderReservas();
+      } catch (e: any) {
+        alert(e?.message ?? 'Error al cancelar');
+      }
+    });
   });
 }
 

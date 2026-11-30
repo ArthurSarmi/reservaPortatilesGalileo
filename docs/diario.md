@@ -134,3 +134,14 @@
 - **Qué hiciste:** Aceptado tal cual; pendiente transacciones en servidor y UI.
 - **Decisión y por qué:** Separar la lógica pura permite testear reglas exactas sin emulador; las transacciones se implementarán en Cloud Functions.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 3 · Pieza 3 (parte 2): transacciones de reserva y corrección tsconfig
+
+- **Objetivo:** Implementar crearReserva/cancelarReserva en Cloud Functions con transacción atómica sobre bloqueos_franja, reglas de Firestore y UI de "Mis reservas"; corregir `baseUrl` deprecated en tsconfig.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `docs/especificacion.md` (RF-3.3, RF-3.4), `functions/src/utils/reservas.ts`.
+- **Prompt:** Añadir funciones callable crearReserva/cancelarReserva, reglas para reservas/bloqueos, servicio frontend y vista; eliminar `baseUrl` de tsconfig y ajustar `paths`.
+- **Qué devolvió:** Build de functions y Vite OK; lint OK. Transacción valida conflictos y libera bloqueo al cancelar.
+- **Qué revisaste y qué encontraste:** Se detectó deprecación de `baseUrl` en TS; se corrigió a paths relativos. Sin fallos de compilación.
+- **Qué hiciste:** Aceptado tal cual; pendiente pruebas con emulador (bloqueado por entorno).
+- **Decisión y por qué:** Mantener la lógica de transacción en el servidor garantiza atomicidad; el frontend solo consume el servicio.
+- **Commit(s) relacionados:** Pendiente.

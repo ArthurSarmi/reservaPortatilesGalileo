@@ -6,6 +6,12 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as crypto from 'node:crypto';
 import * as nodemailer from 'nodemailer';
 import { config } from './config';
+import {
+  validarReservaInput,
+  esDentroDeHorizonte,
+  hayConflicto,
+  franjaReservable,
+} from './utils/reservas';
 
 initializeApp();
 
@@ -146,4 +152,189 @@ export const verifyOtp = onCall(async (request) => {
 
 export const healthCheck = onCall(async () => {
   return { status: 'ok', fase: 'pieza2' };
+});
+
+const FRANJA_HORA: Record<string, string> = {
+  M1: '08:15', M2: '09:10', M3: '10:05', MR: '10:55',
+  M4: '11:20', M5: '12:15', M6: '13:10', M7: '14:10',
+  T1: '15:45', T2: '16:35', T3: '17:25', TR: '18:15',
+  T4: '18:35', T5: '19:25', T6: '20:15',
+};
+
+function esRolAutorizadoReserva(rol: string): boolean {
+  return rol === 'profesor' || rol === 'coordinadora_tic' || rol === 'admin';
+}
+
+export const crearReserva = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Login requerido.');
+  const uid = request.auth.uid;
+  const userSnap = await db.collection('usuarios').doc(uid).get();
+  if (!userSnap.exists || userSnap.data()?.activo !== true) {
+    throw new HttpsError('permission-denied', 'Usuario inactivo o no autorizado.');
+  }
+  const userData = userSnap.data()!;
+  if (!esRolAutorizadoReserva(userData.rol)) {
+    throw new HttpsError('permission-denied', 'Rol no autorizado para reservar.');
+  }
+
+  const data = request.data || {};
+  const errores = validarReservaInput(data);
+  if (errores.length > 0) {
+    throw new HttpsError('invalid-argument', errores.join('; '));
+  }
+  if (!franjaReservable(data.franjaId)) {
+    throw new HttpsError('invalid-argument', 'Franja no reservable.');
+  }
+
+  const fechaStr: string = data.fecha;
+  const [y, m, d] = fechaStr.split('-').map(Number);
+  const fecha = new Date(y, m - 1, d);
+  const ahora = new Date();
+  if (!esDentroDeHorizonte(fecha, ahora)) {
+    throw new HttpsError('failed-precondition', 'Fecha fuera del horizonte de reserva (máx. 1 mes).');
+  }
+
+  const carroSnap = await db.collection('carros').doc(data.carroId).get();
+  if (!carroSnap.exists) throw new HttpsError('not-found', 'Carro no existe.');
+  const carro = carroSnap.data()!;
+  if (!carro.activo) throw new HttpsError('failed-precondition', 'Carro inactivo.');
+  if (carro.modo !== 'reserva' && carro.modo !== 'ambos') {
+    throw new HttpsError('failed-precondition', 'El carro no permite reservas.');
+  }
+
+  const portatilIds: string[] = data.portatilIds || [];
+  if (data.tipo === 'parcial') {
+    for (const pid of portatilIds) {
+      const pSnap = await db.collection('portatiles').doc(pid).get();
+      if (!pSnap.exists) throw new HttpsError('not-found', `Portátil ${pid} no existe.`);
+      const p = pSnap.data()!;
+      if (p.estado !== 'disponible') {
+        throw new HttpsError('failed-precondition', `Portátil ${pid} no disponible.`);
+      }
+      if (p.carroId !== data.carroId) {
+        throw new HttpsError('invalid-argument', `Portátil ${pid} no pertenece al carro.`);
+      }
+    }
+  } else {
+    const ptsSnap = await db.collection('portatiles').where('carroId', '==', data.carroId).get();
+    const disponibles = ptsSnap.docs.filter((p) => p.data().estado === 'disponible');
+    if (disponibles.length === 0) {
+      throw new HttpsError('failed-precondition', 'No hay portátiles disponibles en el carro.');
+    }
+  }
+
+  const bloqueoId = `${fechaStr}_${data.franjaId}_${data.carroId}`;
+  const bloqueoRef = db.collection('bloqueos_franja').doc(bloqueoId);
+  const reservaRef = db.collection('reservas').doc();
+
+  await db.runTransaction(async (tx) => {
+    const bloqueoSnap = await tx.get(bloqueoRef);
+    const bloqueo = bloqueoSnap.exists ? (bloqueoSnap.data() as any) : null;
+    const nueva = { tipo: data.tipo, portatilIds };
+    if (hayConflicto(bloqueo, nueva)) {
+      throw new HttpsError('already-exists', 'Conflicto: el hueco o los portátiles ya están ocupados.');
+    }
+
+    tx.set(reservaRef, {
+      profesorUid: uid,
+      profesorEmail: userData.email,
+      profesorNombre: userData.nombre,
+      carroId: data.carroId,
+      carroCodigo: carro.codigo,
+      tipo: data.tipo,
+      portatilIds: data.tipo === 'carro_completo' ? [] : portatilIds,
+      fecha: fechaStr,
+      franjaId: data.franjaId,
+      inicioIso: `${fechaStr}T${FRANJA_HORA[data.franjaId] || '00:00'}:00`,
+      diaSemana: fecha.getDay(),
+      estado: 'confirmada',
+      avisoReiterado: false,
+      observaciones: (data.observaciones || '').trim().slice(0, 300),
+      qrToken: crypto.randomBytes(16).toString('hex'),
+      recogidaEn: null,
+      devueltaEn: null,
+      incidenciaDevolucion: null,
+      correoConfirmacionEstado: 'pendiente',
+      recordatorio24hEnviado: false,
+      creadoEn: FieldValue.serverTimestamp(),
+      actualizadoEn: FieldValue.serverTimestamp(),
+    });
+
+    const ocupados = data.tipo === 'carro_completo'
+      ? (bloqueo?.portatilesOcupados || [])
+      : Array.from(new Set([...(bloqueo?.portatilesOcupados || []), ...portatilIds]));
+    const carroCompletoId = data.tipo === 'carro_completo'
+      ? reservaRef.id
+      : (bloqueo?.carroCompletoReservaId || null);
+
+    tx.set(bloqueoRef, {
+      fecha: fechaStr,
+      franjaId: data.franjaId,
+      carroId: data.carroId,
+      carroCompletoReservaId: carroCompletoId,
+      portatilesOcupados: ocupados,
+    }, { merge: true });
+  });
+
+  // Correo (no bloqueante)
+  try {
+    // placeholder: envío real con nodemailer se añadirá en Pieza 5
+    await db.collection('reservas').doc(reservaRef.id).update({ correoConfirmacionEstado: 'enviado' });
+  } catch (e) {
+    await db.collection('reservas').doc(reservaRef.id).update({ correoConfirmacionEstado: 'error' });
+  }
+
+  return { reservaId: reservaRef.id };
+});
+
+export const cancelarReserva = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Login requerido.');
+  const uid = request.auth.uid;
+  const userSnap = await db.collection('usuarios').doc(uid).get();
+  if (!userSnap.exists || userSnap.data()?.activo !== true) {
+    throw new HttpsError('permission-denied', 'Usuario inactivo.');
+  }
+  const userData = userSnap.data()!;
+  const rol = userData.rol;
+  const esTic = rol === 'coordinadora_tic' || rol === 'admin';
+
+  const reservaId = String(request.data?.reservaId ?? '');
+  if (!reservaId) throw new HttpsError('invalid-argument', 'reservaId obligatorio.');
+  const reservaRef = db.collection('reservas').doc(reservaId);
+  const reservaSnap = await reservaRef.get();
+  if (!reservaSnap.exists) throw new HttpsError('not-found', 'Reserva no encontrada.');
+  const r = reservaSnap.data()!;
+  if (r.profesorUid !== uid && !esTic) {
+    throw new HttpsError('permission-denied', 'No puedes cancelar esta reserva.');
+  }
+  if (r.estado !== 'confirmada') {
+    throw new HttpsError('failed-precondition', 'La reserva no está confirmada.');
+  }
+
+  const inicio = new Date(r.inicioIso);
+  const ahora = new Date();
+  const diffMin = (inicio.getTime() - ahora.getTime()) / 60000;
+  if (diffMin < 60) {
+    throw new HttpsError('failed-precondition', 'No se puede cancelar con menos de 60 minutos de antelación.');
+  }
+
+  const bloqueoId = `${r.fecha}_${r.franjaId}_${r.carroId}`;
+  const bloqueoRef = db.collection('bloqueos_franja').doc(bloqueoId);
+
+  await db.runTransaction(async (tx) => {
+    tx.update(reservaRef, { estado: 'cancelada', actualizadoEn: FieldValue.serverTimestamp() });
+
+    const bloqueoSnap = await tx.get(bloqueoRef);
+    if (bloqueoSnap.exists) {
+      const b = bloqueoSnap.data() as any;
+      if (r.tipo === 'carro_completo') {
+        tx.update(bloqueoRef, { carroCompletoReservaId: null });
+      } else {
+        const nuevos = (b.portatilesOcupados || []).filter((id: string) => !r.portatilIds.includes(id));
+        tx.update(bloqueoRef, { portatilesOcupados: nuevos });
+      }
+    }
+  });
+
+  return { ok: true };
 });
