@@ -123,3 +123,14 @@
 - **Qué hiciste:** Aceptado tal cual; pendiente pruebas de integración con emulador.
 - **Decisión y por qué:** Usar custom token de Firebase Auth permite roles en claims y reglas de seguridad sin gestionar sesiones propias.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 3 · Pieza 3 (parte 1): funciones puras de reservas
+
+- **Objetivo:** Implementar la lógica pura de reservas (horizonte temporal, franjas, validación de input, conflictos de bloqueo) con TDD.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `docs/especificacion.md` (RF-3.1 a RF-3.3), `PLAN.md` §4-5.
+- **Prompt:** Crear `src/utils/reservas.ts` con horizonte de 1 mes, franjas, validación y detección de conflictos; tests en `tests/unit/reservas.test.ts`.
+- **Qué devolvió:** 14 tests nuevos (31 en total) pasando; lint OK.
+- **Qué revisaste y qué encontraste:** Se verificó horizonte con cambio de mes (enero→febrero) y conflicto carro completo vs parcial. Sin fallos.
+- **Qué hiciste:** Aceptado tal cual; pendiente transacciones en servidor y UI.
+- **Decisión y por qué:** Separar la lógica pura permite testear reglas exactas sin emulador; las transacciones se implementarán en Cloud Functions.
+- **Commit(s) relacionados:** Pendiente.
