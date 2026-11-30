@@ -101,3 +101,14 @@
 - **Qué hiciste:** Aceptado tal cual; pendiente commit/push tras tu confirmación.
 - **Decisión y por qué:** Empezar por funciones puras y reglas (TDD) antes de la UI permite validar la lógica sin emulador y deja la seguridad definida desde el inicio.
 - **Commit(s) relacionados:** Pendiente.
+### 2026-11-30 · Fase 3 · Pieza 1 (parte 2): carga inicial CSV y UI de inventario
+
+- **Objetivo:** Implementar la carga inicial del inventario en el emulador y una vista de solo lectura de carros/portátiles en el frontend.
+- **Herramienta:** OpenCode (modelo Beam Free).
+- **Contexto que le diste:** `data/inventario_inicial.csv`, `docs/especificacion.md` (RF-1.3), `src/utils/inventario.ts`.
+- **Prompt:** Crear `scripts/cargar-inventario.mjs` (comando `npm.cmd run inventario:load`), `src/firebase.ts`, `src/services/inventario.ts` y actualizar `src/main.ts` para listar inventario.
+- **Qué devolvió:** Build OK (Vite), 17 tests pasando. Script carga 3 carros y 55 portátiles con avisos de incompletos.
+- **Qué revisaste y qué encontraste:** Lint OK tras eliminar imports no usados. UI usa `escapeHtml` para evitar XSS.
+- **Qué hiciste:** Aceptado tal cual; pendiente commit/push.
+- **Decisión y por qué:** Separar la carga inicial en script permite poblar el emulador sin código de producción; la UI de solo lectura prepara el terreno para la autenticación (Pieza 2).
+- **Commit(s) relacionados:** Pendiente.
